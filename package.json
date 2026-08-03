@@ -1,0 +1,26 @@
+{
+  "name": "arcleap-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets AI agents move native USDC across chains via Circle CCTP V2",
+  "type": "module",
+  "bin": { "arcleap-mcp": "dist/index.js" },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "viem": "^2.31.0",
+    "zod": "^3.25.0"
+  },
+  "optionalDependencies": {
+    "@circle-fin/developer-controlled-wallets": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0"
+  }
+}
