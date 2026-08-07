@@ -68,7 +68,7 @@ export const getChain = (key: string): ChainEntry => {
   const c = CHAINS.find((x) => x.key === key.toLowerCase());
   if (!c) {
     throw new Error(
-      `Неизвестная сеть "${key}". Доступны: ${CHAINS.map((x) => x.key).join(", ")}`,
+      `Unknown chain "${key}". Available: ${CHAINS.map((x) => x.key).join(", ")}`,
     );
   }
   return c;

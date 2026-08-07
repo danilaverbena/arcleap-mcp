@@ -39,7 +39,7 @@ export interface Quote {
 function assertSameMode(a: ChainEntry, b: ChainEntry) {
   if (a.mode !== b.mode) {
     throw new Error(
-      `Нельзя переводить между средами: ${a.name} (${a.mode}) → ${b.name} (${b.mode})`,
+      `Cannot bridge across environments: ${a.name} (${a.mode}) -> ${b.name} (${b.mode})`,
     );
   }
 }
@@ -50,18 +50,18 @@ async function checkLimits(amount: number, mode: "mainnet" | "testnet") {
   if (mode === "mainnet") {
     if (amount > MAX_PER_TRANSFER) {
       throw new Error(
-        `Сумма ${amount} USDC превышает лимит на один перевод (${MAX_PER_TRANSFER}). ` +
-          "Измените ARCLEAP_MAX_PER_TRANSFER, если это осознанное решение.",
+        `Amount ${amount} USDC exceeds the per-transfer limit (${MAX_PER_TRANSFER}). ` +
+          "Raise ARCLEAP_MAX_PER_TRANSFER only if this is a deliberate decision.",
       );
     }
     const spent = await store.spentLast24h(mode);
     if (spent + amount > MAX_DAILY) {
       throw new Error(
-        `Суточный лимит исчерпан: уже ${spent} USDC из ${MAX_DAILY}, запрошено ещё ${amount}.`,
+        `Daily limit reached: ${spent} of ${MAX_DAILY} USDC already spent, ${amount} more requested.`,
       );
     }
     if (spent + amount > MAX_DAILY * 0.8) {
-      warnings.push(`Приближение к суточному лимиту: ${spent + amount} из ${MAX_DAILY} USDC`);
+      warnings.push(`Approaching the daily limit: ${spent + amount} of ${MAX_DAILY} USDC`);
     }
   }
   return warnings;
@@ -77,7 +77,7 @@ export async function quote(params: {
   const src = getChain(params.from);
   const dst = getChain(params.to);
   assertSameMode(src, dst);
-  if (src.key === dst.key) throw new Error("Сети отправления и получения совпадают");
+  if (src.key === dst.key) throw new Error("Source and destination chains are the same");
 
   const amountUnits = parseUnits(params.amount, 6);
   const sender = params.signer.address;
@@ -107,21 +107,21 @@ export async function quote(params: {
       args: [amountUnits],
     })) as bigint;
   } catch {
-    warnings.push("Не удалось прочитать комиссию протокола, используется 0");
+    warnings.push("Could not read the protocol fee, assuming 0");
   }
 
   if (usdcBalance < amountUnits) {
     warnings.push(
-      `Недостаточно USDC: есть ${formatUnits(usdcBalance, 6)}, нужно ${params.amount}`,
+      `Insufficient USDC: has ${formatUnits(usdcBalance, 6)}, needs ${params.amount}`,
     );
   }
   if (nativeSrc === BigInt(0)) {
-    warnings.push(`Нет газа в сети ${src.name} — сжигание не пройдёт`);
+    warnings.push(`No native gas on ${src.name}: the burn transaction will fail`);
   }
   if (nativeDst === BigInt(0)) {
     warnings.push(
-      `Нет газа в сети ${dst.name} у получателя — выпуск (mint) не пройдёт. ` +
-        "Пополните нативный токен до старта.",
+      `No native gas on ${dst.name} for the recipient: the mint will fail. ` +
+        "Fund the destination wallet before starting.",
     );
   }
 
@@ -170,7 +170,7 @@ export async function start(params: {
   const src = getChain(params.from);
   const dst = getChain(params.to);
   assertSameMode(src, dst);
-  if (src.key === dst.key) throw new Error("Сети отправления и получения совпадают");
+  if (src.key === dst.key) throw new Error("Source and destination chains are the same");
 
   // Идемпотентность: повторный вызов с тем же ключом не сжигает средства снова.
   if (params.idempotencyKey) {
@@ -186,7 +186,7 @@ export async function start(params: {
   }
 
   const amountNum = Number(params.amount);
-  if (!(amountNum > 0)) throw new Error("Сумма должна быть больше нуля");
+  if (!(amountNum > 0)) throw new Error("Amount must be greater than zero");
   await checkLimits(amountNum, src.mode);
 
   const sender = params.signer.address;
@@ -235,7 +235,7 @@ export async function start(params: {
       /* комиссия не поддерживается — остаётся 0 */
     }
     if (maxFee >= amountUnits) {
-      throw new Error("Сумма слишком мала: комиссия протокола превышает её");
+      throw new Error("Amount too small: the protocol fee exceeds it");
     }
 
     const allowance = (await srcPub.readContract({
@@ -291,10 +291,10 @@ export async function poll(params: {
   autoMint?: boolean;
 }): Promise<Transfer & { hint?: string }> {
   const t = await store.get(params.transferId);
-  if (!t) throw new Error(`Перевод ${params.transferId} не найден`);
-  if (t.status === "minted") return { ...t, hint: "Перевод уже завершён" };
-  if (t.dryRun) return { ...t, hint: "Это dry-run, транзакций не было" };
-  if (!t.burnTx) return { ...t, hint: "Сжигание не выполнено, вызовите bridge_start" };
+  if (!t) throw new Error(`Transfer ${params.transferId} not found`);
+  if (t.status === "minted") return { ...t, hint: "Transfer already completed" };
+  if (t.dryRun) return { ...t, hint: "This was a dry run, no transactions were sent" };
+  if (!t.burnTx) return { ...t, hint: "No burn recorded yet, call bridge_start first" };
 
   const src = getChain(t.from);
   const dst = getChain(t.to);
@@ -319,13 +319,13 @@ export async function poll(params: {
     if (!message || !attestation) {
       return {
         ...(await store.get(t.id))!,
-        hint: "Аттестация ещё не готова. Standard transfer: обычно от нескольких минут до ~20. Повторите вызов позже.",
+        hint: "Attestation is not ready yet. Standard transfers usually take a few minutes up to ~20. Call again later.",
       };
     }
   }
 
   if (params.autoMint === false) {
-    return { ...(await store.get(t.id))!, hint: "Аттестация готова, вызовите bridge_complete" };
+    return { ...(await store.get(t.id))!, hint: "Attestation is ready, call again with autoMint to complete" };
   }
 
   // 2. Выпуск в целевой сети
@@ -343,9 +343,9 @@ export async function poll(params: {
     const msg = e instanceof Error ? e.message : String(e);
     // Уже выпущенное сообщение вызывает revert — это не ошибка перевода.
     if (/already|used nonce|nonce already/i.test(msg)) {
-      return { ...(await store.patch(t.id, { status: "minted" }))!, hint: "Сообщение уже было выпущено ранее" };
+      return { ...(await store.patch(t.id, { status: "minted" }))!, hint: "This message was already minted earlier" };
     }
     await store.audit({ action: "mint.failed", transferId: t.id, detail: { error: msg } });
-    return { ...(await store.patch(t.id, { error: msg }))!, hint: `Выпуск не удался: ${msg}` };
+    return { ...(await store.patch(t.id, { error: msg }))!, hint: `Mint failed: ${msg}` };
   }
 }

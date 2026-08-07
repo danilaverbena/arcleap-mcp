@@ -98,7 +98,7 @@ export const store = {
     serialize(() => {
       const s = read();
       const cur = s.transfers[id];
-      if (!cur) throw new Error(`Перевод ${id} не найден`);
+      if (!cur) throw new Error(`Transfer ${id} not found`);
       s.transfers[id] = { ...cur, ...patch, updatedAt: new Date().toISOString() };
       write(s);
       return s.transfers[id];

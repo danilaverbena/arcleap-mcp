@@ -45,12 +45,12 @@ const server = new McpServer({ name: "arcleap-bridge", version: "0.1.0" });
 server.registerTool(
   "bridge_list_chains",
   {
-    title: "Список сетей",
+    title: "List chains",
     description:
-      "Возвращает поддерживаемые сети и их CCTP-домены. Используй ключи сетей (например base, arbitrum) в остальных инструментах.",
+      "Returns supported chains with their CCTP domain IDs. Use the chain keys (for example base, arbitrum) in every other tool.",
     inputSchema: {
       mode: z.enum(["mainnet", "testnet"]).optional()
-        .describe("Фильтр по среде. По умолчанию — все."),
+        .describe("Filter by environment. Defaults to all."),
     },
   },
   async ({ mode }) => {
@@ -69,15 +69,15 @@ server.registerTool(
 server.registerTool(
   "bridge_quote",
   {
-    title: "Оценка перевода",
+    title: "Quote a transfer",
     description:
-      "Проверяет маршрут без отправки транзакций: балансы USDC и газа, комиссию протокола, лимиты. Вызывай перед bridge_start.",
+      "Validates a route without sending anything: USDC and gas balances, protocol fee, spend limits. Call this before bridge_start.",
     inputSchema: {
-      from: z.string().describe("Ключ исходной сети, например base"),
-      to: z.string().describe("Ключ целевой сети, например arbitrum"),
-      amount: z.string().describe("Сумма USDC, например 10.5"),
+      from: z.string().describe("Source chain key, for example base"),
+      to: z.string().describe("Destination chain key, for example arbitrum"),
+      amount: z.string().describe("USDC amount, for example 10.5"),
       recipient: z.string().optional()
-        .describe("Адрес получателя. По умолчанию — адрес кошелька агента."),
+        .describe("Recipient address. Defaults to the agent wallet address."),
     },
   },
   async (args) => {
@@ -92,21 +92,21 @@ server.registerTool(
 server.registerTool(
   "bridge_start",
   {
-    title: "Начать перевод",
+    title: "Start a transfer",
     description:
-      "Выполняет approve и сжигание USDC в исходной сети и сразу возвращает transferId. " +
-      "Выпуск в целевой сети выполняется отдельно через bridge_status. " +
-      "ОБЯЗАТЕЛЬНО передавай idempotencyKey: при повторном вызове с тем же ключом " +
-      "перевод не будет продублирован. Для проверки без трат используй dryRun.",
+      "Performs approve and burns USDC on the source chain, then returns a transferId immediately. " +
+      "Minting on the destination chain happens separately via bridge_status. " +
+      "ALWAYS pass an idempotencyKey: repeating the call with the same key returns the existing " +
+      "transfer instead of moving funds twice. Use dryRun to validate without spending.",
     inputSchema: {
       from: z.string(),
       to: z.string(),
       amount: z.string(),
       recipient: z.string().optional(),
       idempotencyKey: z.string().optional()
-        .describe("Уникальный ключ операции — защита от двойного сжигания средств"),
+        .describe("Unique operation key. Protects against burning funds twice on retries."),
       dryRun: z.boolean().optional()
-        .describe("true — только проверки, без транзакций"),
+        .describe("true runs validation only, sends no transactions"),
     },
   },
   async (args) => {
@@ -121,15 +121,15 @@ server.registerTool(
 server.registerTool(
   "bridge_status",
   {
-    title: "Статус и завершение перевода",
+    title: "Check status and complete a transfer",
     description:
-      "Проверяет готовность аттестации Circle и, когда она готова, выпускает USDC в целевой сети. " +
-      "Вызывать повторно безопасно: выпуск произойдёт только один раз. " +
-      "Если аттестация ещё не готова — подожди минуту и вызови снова.",
+      "Checks whether the Circle attestation is ready and, once it is, mints USDC on the destination chain. " +
+      "Safe to call repeatedly: the mint happens only once. " +
+      "If the attestation is not ready, wait about a minute and call again.",
     inputSchema: {
       transferId: z.string(),
       autoMint: z.boolean().optional()
-        .describe("false — только проверить аттестацию, не выпускать"),
+        .describe("false checks the attestation only, without minting"),
     },
   },
   async ({ transferId, autoMint }) => {
@@ -144,9 +144,9 @@ server.registerTool(
 server.registerTool(
   "bridge_history",
   {
-    title: "История и аудит",
+    title: "History and audit log",
     description:
-      "Список последних переводов и журнал операций. Полезно, чтобы понять, есть ли незавершённые переводы, которые нужно добить через bridge_status.",
+      "Lists recent transfers and the audit log. Use it to find unfinished transfers that still need to be completed via bridge_status.",
     inputSchema: {
       limit: z.number().optional(),
       includeAudit: z.boolean().optional(),
@@ -173,9 +173,9 @@ server.registerTool(
 server.registerTool(
   "bridge_wallet_info",
   {
-    title: "Кошелёк агента",
+    title: "Agent wallet info",
     description:
-      "Показывает адрес и тип подписанта, а также текущие лимиты. Ключи никогда не возвращаются.",
+      "Shows the signer address, signer type and current spend limits. Keys are never returned.",
     inputSchema: {},
   },
   async () => {

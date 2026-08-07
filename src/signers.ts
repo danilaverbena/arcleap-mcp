@@ -56,7 +56,7 @@ export function createPrivateKeySigner(privateKey: string): Signer {
       const hash = await wallet.writeContract(request);
       const receipt = await pub.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") {
-        throw new Error(`Транзакция ${hash} отклонена сетью`);
+        throw new Error(`Transaction ${hash} was reverted by the network`);
       }
       return hash;
     },
@@ -84,8 +84,8 @@ export async function createCircleSigner(opts: {
     });
   } catch {
     throw new Error(
-      "Не установлен пакет @circle-fin/developer-controlled-wallets. " +
-        "Выполните: npm install @circle-fin/developer-controlled-wallets",
+      "Package @circle-fin/developer-controlled-wallets is not installed. " +
+        "Run: npm install @circle-fin/developer-controlled-wallets",
     );
   }
 
@@ -105,7 +105,7 @@ export async function createCircleSigner(opts: {
       });
 
       const id = res?.data?.id;
-      if (!id) throw new Error("Circle не вернул идентификатор транзакции");
+      if (!id) throw new Error("Circle did not return a transaction id");
 
       // Ждём, пока Circle подпишет и отправит транзакцию в сеть.
       const deadline = Date.now() + 5 * 60 * 1000;
@@ -115,12 +115,12 @@ export async function createCircleSigner(opts: {
         if (tx?.txHash) return tx.txHash as `0x${string}`;
         if (tx?.state === "FAILED" || tx?.state === "CANCELLED") {
           throw new Error(
-            `Circle отклонил транзакцию: ${tx?.errorReason || tx?.state}`,
+            `Circle rejected the transaction: ${tx?.errorReason || tx?.state}`,
           );
         }
         await new Promise((r) => setTimeout(r, 3000));
       }
-      throw new Error("Circle не отправил транзакцию за 5 минут");
+      throw new Error("Circle did not broadcast the transaction within 5 minutes");
     },
   };
 }
@@ -135,7 +135,7 @@ export async function signerFromEnv(): Promise<Signer> {
       process.env;
     if (!CIRCLE_API_KEY || !CIRCLE_ENTITY_SECRET || !CIRCLE_WALLET_ID || !CIRCLE_WALLET_ADDRESS) {
       throw new Error(
-        "Для режима circle нужны CIRCLE_API_KEY, CIRCLE_ENTITY_SECRET, CIRCLE_WALLET_ID, CIRCLE_WALLET_ADDRESS",
+        "Circle signer requires CIRCLE_API_KEY, CIRCLE_ENTITY_SECRET, CIRCLE_WALLET_ID and CIRCLE_WALLET_ADDRESS",
       );
     }
     return createCircleSigner({
@@ -149,7 +149,7 @@ export async function signerFromEnv(): Promise<Signer> {
   const pk = process.env.ARCLEAP_PRIVATE_KEY;
   if (!pk) {
     throw new Error(
-      "Не задан подписант. Укажите ARCLEAP_PRIVATE_KEY либо переменные CIRCLE_* (см. README).",
+      "No signer configured. Set ARCLEAP_PRIVATE_KEY or the CIRCLE_* variables (see README).",
     );
   }
   return createPrivateKeySigner(pk);
